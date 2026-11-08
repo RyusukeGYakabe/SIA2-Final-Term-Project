@@ -1,0 +1,11 @@
+# Python cache
+__pycache__/
+*.pyc
+
+# Local SQLite databases
+*.db
+*.sqlite3
+
+# API keys and configs
+config.py
+.env
