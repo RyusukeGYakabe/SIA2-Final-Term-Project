@@ -1,57 +1,74 @@
 import requests
 
-try:
-    from config import youtube_api_key
-except ImportError:
-    youtube_api_key = None
+def search_internet_archive(query, rows=5):
 
-def search_youtube(query, max_results=5):
-    
-    if not youtube_api_key:
-        print("Error: YouTube API Key is missing or not set in config.py")
-        return []
-
-    url = "https://www.googleapis.com/youtube/v3/search"
+    search_url = "https://archive.org/advancedsearch.php"
     
     params = {
-        'part': 'snippet',
-        'q': query,
-        'type': 'video',
-        'maxResults': max_results,
-        'key': youtube_api_key
+        "q": f"{query} AND mediatype:movies",
+        "fl[]": "identifier,title,description",
+        "rows": rows,
+        "output": "json"
     }
-
+    
+    headers = {
+        "User-Agent": "SIA2-Multimedia-App-StudentProject"
+    }
+    
     try:
-        response = requests.get(url, params=params)
+        response = requests.get(search_url, params=params, headers=headers)
         response.raise_for_status()
         data = response.json()
         
-        videos = []
-
-        for item in data.get('items', []):
-            snippet = item['snippet']
-            video_info = {
-                'title': snippet['title'],
-                'channel': snippet['channelTitle'],
-                'description': snippet['description'],
-                'video_id': item['id']['videoId'],
-                'thumbnail': snippet['thumbnails']['high']['url']
-            }
-            videos.append(video_info)
+        docs = data.get("response", {}).get("docs", [])
+        results = []
+        
+        for doc in docs:
+            results.append({
+                "identifier": doc.get("identifier"),
+                "title": doc.get("title", "Untitled"),
+                "description": doc.get("description", "No description available.")
+            })
             
-        return videos
-
-    except requests.exceptions.RequestException as e:
-        print(f"API Request failed: {e}")
+        return results
+    except Exception as e:
+        print(f"Error searching Internet Archive: {e}")
         return []
 
-# Quick test if you run this file directly
-if __name__ == "__main__":
-    test_query = "Python GUI Tutorial"
-    print(f"Testing YouTube API search for: '{test_query}'...")
-    results = search_youtube(test_query, max_results=3)
+def get_direct_video_stream(identifier):
+
+    metadata_url = f"https://archive.org/metadata/{identifier}"
+    headers = {
+        "User-Agent": "SIA2-Multimedia-App-StudentProject"
+    }
     
-    for i, vid in enumerate(results, 1):
-        print(f"\n{i}. {vid['title']}")
-        print(f"   Channel: {vid['channel']}")
-        print(f"   ID: {vid['video_id']}")
+    try:
+        response = requests.get(metadata_url, headers=headers)
+        response.raise_for_status()
+        data = response.json()
+        
+        files = data.get("files", [])
+        
+        for file in files:
+            file_name = file.get("name", "")
+            if file_name.endswith(".mp4"):
+                direct_url = f"https://archive.org/download/{identifier}/{file_name}"
+                return direct_url
+                
+    except Exception as e:
+        print(f"Error fetching metadata for {identifier}: {e}")
+        
+    return None
+
+# Test
+if __name__ == "__main__":
+    print("Testing Internet Archive API search...")
+    query = "silent film"
+    items = search_internet_archive(query, rows=3)
+    
+    for item in items:
+        print(f"\nTitle: {item['title']}")
+        print(f"Identifier: {item['identifier']}")
+        
+        stream_url = get_direct_video_stream(item['identifier'])
+        print(f"Direct Stream URL: {stream_url}")
