@@ -1,18 +1,24 @@
 import requests
+from urllib.parse import quote
 
-def search_internet_archive(query, rows=5):
-
+def search_internet_archive(query, rows=10):
+    """
+    Search the Internet Archive Advanced Search API for reliable video items.
+    Filtered by established public domain collections to avoid restricted links.
+    """
     search_url = "https://archive.org/advancedsearch.php"
     
+    # Filter strictly for stable collections like feature films, silent films, and cartoons
     params = {
-        "q": f"{query} AND mediatype:movies",
+        "q": f"{query} AND mediatype:movies AND (collection:feature_films OR collection:silent_films OR collection:animationandcartoons)",
         "fl[]": "identifier,title,description",
         "rows": rows,
         "output": "json"
     }
     
+    # Use a standard browser user-agent string to avoid server rejections
     headers = {
-        "User-Agent": "SIA2-Multimedia-App-StudentProject"
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) StudentProjectMediaApp/1.0"
     }
     
     try:
@@ -36,10 +42,13 @@ def search_internet_archive(query, rows=5):
         return []
 
 def get_direct_video_stream(identifier):
-
+    """
+    Query the Metadata API using the item identifier 
+    to find a stable, playable .mp4 file with URL-encoded paths.
+    """
     metadata_url = f"https://archive.org/metadata/{identifier}"
     headers = {
-        "User-Agent": "SIA2-Multimedia-App-StudentProject"
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) StudentProjectMediaApp/1.0"
     }
     
     try:
@@ -49,10 +58,13 @@ def get_direct_video_stream(identifier):
         
         files = data.get("files", [])
         
+        # Look through the file list to find a file ending in .mp4
         for file in files:
             file_name = file.get("name", "")
             if file_name.endswith(".mp4"):
-                direct_url = f"https://archive.org/download/{identifier}/{file_name}"
+                # URL-encode the filename so spaces become %20 and special characters are safe
+                encoded_file_name = quote(file_name)
+                direct_url = f"https://archive.org/download/{identifier}/{encoded_file_name}"
                 return direct_url
                 
     except Exception as e:
@@ -60,7 +72,7 @@ def get_direct_video_stream(identifier):
         
     return None
 
-# Test
+# --- Quick Test Block ---
 if __name__ == "__main__":
     print("Testing Internet Archive API search...")
     query = "silent film"
