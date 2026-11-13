@@ -82,7 +82,7 @@ class MediaApp:
 
         index = selection[0]
         selected_item = self.current_items[index]
-        identifier = selected_item["identifier"]
+        identifier = selected_item["video_id"]
 
         print(f"Loading stream for: {selected_item['title']}...")
 
