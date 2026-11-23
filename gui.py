@@ -3,6 +3,7 @@ from tkinter import ttk, messagebox
 import threading
 import vlc
 from api import search_internet_archive, get_direct_video_stream
+from api import search_internet_archive, get_direct_video_stream, search_jamendo_tracks
 
 class MediaApp:
     def __init__(self, root):
@@ -14,10 +15,12 @@ class MediaApp:
         self.vlc_instance = vlc.Instance()
         self.media_player = self.vlc_instance.media_player_new()
 
+        self.media_mode = "video"
         self.is_seeking = False
         self.seek_var = tk.DoubleVar(value = 0.0)
         self.selected_index = None
         self._result_rows = []
+        self.current_items = []
 
         self.setup_ui()
         self.root.after(500, self._update_seek_ui)
@@ -43,9 +46,34 @@ class MediaApp:
         # Base frames & labels
         style.configure("App.TFrame", background = self.colors["bg_main"])
         style.configure("Surface.TFrame", background = self.colors["bg_surface"])
-        style.configure("Title.TLabel", background = self.colors["bg_main"], foreground = self.colors["fg_primary"], font = ("Segoe UI", 16, "bold"))
-        style.configure("Muted.TLabel", background = self.colors["bg_main"], foreground = self.colors["fg_muted"], font = ("Segoe UI", 9))
-        style.configure("Body.TLabel", background = self.colors["bg_surface"], foreground = self.colors["fg_primary"], font = ("Segoe UI", 10))
+
+        style.configure(
+            "Title.TLabel",
+            background = self.colors["bg_main"],
+            foreground = self.colors["fg_primary"],
+            font = ("Segoe UI", 16, "bold")
+            )
+
+        style.configure(
+            "Muted.TLabel",
+            background = self.colors["bg_main"],
+            foreground = self.colors["fg_muted"],
+            font = ("Segoe UI", 9)
+            )
+
+        style.configure(
+            "Body.TLabel",
+            background = self.colors["bg_surface"],
+            foreground = self.colors["fg_primary"],
+            font = ("Segoe UI", 10)
+            )
+
+        style.configure(
+            "SurfaceMuted.TLabel",
+            background = self.colors["bg_surface"],
+            foreground = self.colors["fg_muted"],
+            font = ("Segoe UI", 9)
+        )
 
         # Search entry & buttons
         style.configure(
@@ -116,8 +144,31 @@ class MediaApp:
         brand_box = ttk.Frame(top_bar, style = "App.TFrame")
         brand_box.pack(side = "left")
 
+        mode_box = ttk.Frame(top_bar, style = "App.TFrame")
+        mode_box.pack(side = "left", padx = (22, 0))
+
+        self.video_mode_btn = ttk.Button(
+            mode_box,
+            text = "Video",
+            style = "Accent.TButton",
+            command = lambda: self.switch_media_mode("video")
+            )
+
+        self.video_mode_btn.pack(side = "left", padx = (0, 6))
+
+        self.music_mode_btn = ttk.Button(
+            mode_box,
+            text = "Music",
+            style = "Ghost.TButton",
+            command = lambda: self.switch_media_mode("music")
+            )
+
+        self.music_mode_btn.pack(side = "left")
+
         ttk.Label(brand_box, text = "EchoGray", style = "Title.TLabel").pack(anchor="w")
-        ttk.Label(brand_box, text = "SIA 2 Video Hub", style = "Muted.TLabel").pack(anchor="w")
+
+        self.hub_subtitle_label = ttk.Label(brand_box, text = "SIA 2 Video Hub", style = "Muted.TLabel")
+        self.hub_subtitle_label.pack(anchor = "w")
 
         # Right side placeholder for upcoming Account / Auth window
         account_btn = ttk.Button(top_bar, text = "Account", style = "Ghost.TButton")
@@ -148,7 +199,8 @@ class MediaApp:
         list_panel = ttk.Frame(content_frame, style = "Surface.TFrame", padding = 10)
         list_panel.pack(side = "left", fill = "y", padx = (0, 12))
 
-        ttk.Label(list_panel, text = "Results", style = "Body.TLabel").pack(anchor = "w", pady = (0, 8))
+        self.results_header_label = ttk.Label(list_panel, text = "Video Results", style = "Body.TLabel")
+        self.results_header_label.pack(anchor = "w", pady = (0, 8))
 
         listbox_wrap = ttk.Frame(list_panel, style = "Surface.TFrame")
         listbox_wrap.pack(fill = "both", expand = True)
@@ -185,15 +237,81 @@ class MediaApp:
 
         ttk.Label(player_panel, text = "Now Playing", style = "Body.TLabel").pack(anchor = "w", pady = (0, 8))
 
-        # This canvas acts as the video rendering surface for VLC
+        # Acts as the video rendering surface for VLC
+        self.stage_container = ttk.Frame(player_panel, style = "App.TFrame")
+        self.stage_container.pack(fill = "both", expand = True)
+
         self.video_canvas = tk.Canvas(
-            player_panel,
+            self.stage_container,
             bg = self.colors["bg_main"],
             highlightthickness = 0,
             bd = 0
-        )
-        
+            )
+
         self.video_canvas.pack(fill = "both", expand = True)
+
+        self.music_card = tk.Frame(
+            self.stage_container,
+            bg = self.colors["bg_surface"],
+            highlightthickness = 1,
+            highlightbackground = self.colors["border"]
+            )
+
+        music_inner = tk.Frame(
+            self.music_card,
+            bg = self.colors["bg_surface"],
+            padx = 24,
+            pady = 28
+            )
+
+        music_inner.pack(fill = "x", anchor = "n")
+
+        tk.Label(
+            music_inner,
+            text = "MUSIC STREAM",
+            bg = self.colors["bg_surface"],
+            fg = self.colors["accent_red"],
+            font = ("Segoe UI", 9, "bold")
+            ).pack(anchor = "w", pady = (0, 8))
+
+        self.music_title_label = tk.Label(
+            music_inner,
+            text = "Select a track from the left to play",
+            bg = self.colors["bg_surface"],
+            fg = self.colors["fg_primary"],
+            font = ("Segoe UI", 16, "bold"),
+            wraplength = 480,
+            justify = "left",
+            anchor = "w"
+        )
+
+        self.music_title_label.pack(fill = "x", pady = (0, 6))
+
+        self.music_artist_label = tk.Label(
+            music_inner,
+            text = "Jamendo Audio Hub",
+            bg = self.colors["bg_surface"],
+            fg = self.colors["fg_muted"],
+            font = ("Segoe UI", 11),
+            wraplength = 480,
+            justify = "left",
+            anchor = "w"
+            )
+
+        self.music_artist_label.pack(fill ="x", pady = (0, 4))
+
+        self.music_album_label = tk.Label(
+            music_inner,
+            text = "",
+            bg = self.colors["bg_surface"],
+            fg = self.colors["fg_muted"],
+            font = ("Segoe UI", 9),
+            wraplength = 480,
+            justify = "left",
+            anchor = "w"
+            )
+
+        self.music_album_label.pack()
 
         # Seek Bar Row
         seek_row = ttk.Frame(player_panel, style = "Surface.TFrame")
@@ -287,7 +405,7 @@ class MediaApp:
     
     def _on_row_click(self, index):
         self._highlight_result(index)
-        self.on_video_select()
+        self.on_media_select()
     
     def perform_search(self):
         query = self.search_entry.get().strip()
@@ -295,41 +413,53 @@ class MediaApp:
         if not query:
             return
 
-        self.current_items = search_internet_archive(query, rows = 10)
+        if self.media_mode == "video":
+            self.current_items = search_internet_archive(query, rows = 10)
+        else:
+            self.current_items = search_jamendo_tracks(query, limit = 10)
+
         self._render_results()
 
-    def on_video_select(self, event = None):
+    def on_media_select(self, event = None):
         if self.selected_index is None or not (0 <= self.selected_index < len(self.current_items)):
             return
 
         selected_item = self.current_items[self.selected_index]
-        identifier = selected_item["video_id"]
-
         print(f"Loading stream for: {selected_item['title']}...")
 
-        # Run the network request and player loading in a background thread so the Tkinter UI remains completely responsive
-        threading.Thread(target = self._load_and_play_stream, args = (identifier,), daemon = True).start()
+        if selected_item.get("media_type") == "music" or self.media_mode == "music":
+            self._set_music_card_info(
+                selected_item.get("track_name", selected_item.get("title", "Untitled Track")),
+                selected_item.get("artist", "Unknown Artist"),
+                selected_item.get("album", "")
+            )
 
-    def _load_and_play_stream(self, identifier):
-        # This executes safely in the background
-        stream_url = get_direct_video_stream(identifier)
-        
+        threading.Thread(
+            target = self._load_and_play_stream,
+            args = (selected_item,),
+            daemon = True
+            ).start()
+
+    def _load_and_play_stream(self, item):
+        is_music = item.get("media_type") == "music" or self.media_mode == "music"
+
+        if is_music:
+            stream_url = item.get("stream_url")
+        else:
+            stream_url = get_direct_video_stream(item.get("video_id"))
+
         if not stream_url:
-            print("Error: Could not locate a direct .mp4 file for this item.")
+            print("Error: Could not locate a playable stream URL for this item.")
             return
 
-        # Load media into VLC player
         media = self.vlc_instance.media_new(stream_url)
-        
-        # Add a 3-second network cache buffer to stabilize remote HTTP stream drops
         media.add_option(":network-caching=3000")
-        
         self.media_player.set_media(media)
 
-        # Bind VLC output to our Tkinter canvas window ID
-        self.media_player.set_hwnd(self.video_canvas.winfo_id())
+        if not is_music:
+            self.root.update_idletasks()
+            self.media_player.set_hwnd(self.video_canvas.winfo_id())
 
-        # Auto-play on load
         self.play_video()
 
     def _format_ms(self, ms: int) -> str:
@@ -386,6 +516,42 @@ class MediaApp:
                 self.time_label.config(text="00:00 / 00:00")
 
         self.root.after(500, self._update_seek_ui)
+
+    def switch_media_mode(self, mode):
+        if mode == self.media_mode:
+            return
+
+        self.stop_video()
+        self.media_mode = mode
+        self.current_items = []
+        self._render_results()
+
+        if mode == "video":
+            self.root.title("SIA 2 Media Dashboard - Video Hub")
+            self.hub_subtitle_label.config(text = "SIA 2 Video Hub")
+            self.results_header_label.config(text = "Video Results")
+            self.video_mode_btn.configure(style = "Accent.TButton")
+            self.music_mode_btn.configure(style = "Ghost.TButton")
+            self.music_card.pack_forget()
+            self.video_canvas.pack(fill = "both", expand = True)
+            self.search_entry.delete(0, tk.END)
+            self.search_entry.insert(0, "silent film")
+        else:
+            self.root.title("SIA 2 Media Dashboard - Music Hub")
+            self.hub_subtitle_label.config(text = "SIA 2 Music Hub")
+            self.results_header_label.config(text = "Music Results")
+            self.video_mode_btn.configure(style = "Ghost.TButton")
+            self.music_mode_btn.configure(style = "Accent.TButton")
+            self.video_canvas.pack_forget()
+            self.music_card.pack(fill = "x", anchor = "n")
+            self._set_music_card_info("Select a track from the left to play", "Jamendo Audio Hub", "")
+            self.search_entry.delete(0, tk.END)
+            self.search_entry.insert(0, "ambient")
+
+    def _set_music_card_info(self, title, artist, album = ""):
+        self.music_title_label.config(text = title)
+        self.music_artist_label.config(text = artist)
+        self.music_album_label.config(text = f"Album: {album}" if album else "")
 
 if __name__ == "__main__":
     root = tk.Tk()
