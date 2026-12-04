@@ -1,8 +1,8 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
+import database
 import threading
 import vlc
-from api import search_internet_archive, get_direct_video_stream
 from api import search_internet_archive, get_direct_video_stream, search_jamendo_tracks
 
 class MediaApp:
@@ -22,8 +22,14 @@ class MediaApp:
         self._result_rows = []
         self.current_items = []
 
+        database.init_db()
+        self.current_user_id = None
+        self.current_username = None
+
         self.setup_ui()
+        self.root.withdraw()
         self.root.after(500, self._update_seek_ui)
+        self.root.after(100, lambda:self.open_account_window(require_login = True))
 
     def _setup_theme(self):
         self.colors = {
@@ -170,9 +176,13 @@ class MediaApp:
         self.hub_subtitle_label = ttk.Label(brand_box, text = "SIA 2 Video Hub", style = "Muted.TLabel")
         self.hub_subtitle_label.pack(anchor = "w")
 
-        # Right side placeholder for upcoming Account / Auth window
-        account_btn = ttk.Button(top_bar, text = "Account", style = "Ghost.TButton")
-        account_btn.pack(side = "right", padx = (8, 0))
+        self.account_btn = ttk.Button(
+            top_bar,
+            text = "Account",
+            style = "Ghost.TButton",
+            command = self.open_account_window
+            )
+        self.account_btn.pack(side = "right", padx = (8, 0))
 
         search_box = ttk.Frame(top_bar, style = "App.TFrame")
         search_box.pack(side = "right", padx = (12, 0))
@@ -235,7 +245,7 @@ class MediaApp:
         player_panel = ttk.Frame(content_frame, style = "Surface.TFrame", padding = 10)
         player_panel.pack(side = "right", fill = "both", expand = True)
 
-        ttk.Label(player_panel, text = "Now Playing", style = "Body.TLabel").pack(anchor = "w", pady = (0, 8))
+        self.now_playing_label = ttk.Label(player_panel, text = "Now Playing", style = "Body.TLabel")
 
         # Acts as the video rendering surface for VLC
         self.stage_container = ttk.Frame(player_panel, style = "App.TFrame")
@@ -347,6 +357,14 @@ class MediaApp:
         stop_btn = ttk.Button(control_frame, text = "Stop", style = "Ghost.TButton", command = self.stop_video)
         stop_btn.pack(side = "left")
 
+        self.favorite_btn = ttk.Button(
+            control_frame,
+            text = "Favorite",
+            style = "Ghost.TButton",
+            command = self.toggle_favorite
+            )
+        self.favorite_btn.pack(side = "left", padx = (8, 0))
+
     def _on_results_configure(self, _event):
         self.results_canvas.configure(scrollregion = self.results_canvas.bbox("all"))
 
@@ -427,12 +445,17 @@ class MediaApp:
         selected_item = self.current_items[self.selected_index]
         print(f"Loading stream for: {selected_item['title']}...")
 
-        if selected_item.get("media_type") == "music" or self.media_mode == "music":
+        is_music = selected_item.get("media_type") == "music" or self.media_mode == "music"
+
+        if is_music:
             self._set_music_card_info(
                 selected_item.get("track_name", selected_item.get("title", "Untitled Track")),
                 selected_item.get("artist", "Unknown Artist"),
                 selected_item.get("album", "")
             )
+            self._set_now_playing(True)
+        else:
+            self._set_now_playing(True, selected_item.get("title", "Untitled Video"))
 
         threading.Thread(
             target = self._load_and_play_stream,
@@ -473,7 +496,20 @@ class MediaApp:
         return f"{minutes:02d}:{seconds:02d}"
 
     def play_video(self):
+        if self.media_player.get_media() is None:
+            if self.selected_index is not None and 0 <= self.selected_index < len(self.current_items):
+                self.on_media_select()
+            return
+
         self.media_player.play()
+
+        if self.selected_index is not None and 0 <= self.selected_index < len(self.current_items):
+            selected_item = self.current_items[self.selected_index]
+            is_music = selected_item.get("media_type") == "music" or self.media_mode == "music"
+            if is_music:
+                self._set_now_playing(True)
+            else:
+                self._set_now_playing(True, selected_item.get("title", "Untitled Video"))
 
     def pause_video(self):
         self.media_player.pause()
@@ -482,6 +518,7 @@ class MediaApp:
         self.media_player.stop()
         self.seek_var.set(0.0)
         self.time_label.config(text = "00:00 / 00:00")
+        self._set_now_playing(False)
 
     def _on_seek_press(self, event):
         self.is_seeking = True
@@ -548,10 +585,301 @@ class MediaApp:
             self.search_entry.delete(0, tk.END)
             self.search_entry.insert(0, "ambient")
 
+    def _set_now_playing(self, active: bool, title: str = ""):
+        if not active:
+            self.now_playing_label.pack_forget()
+            self.now_playing_label.config(text = "Now Playing")
+            return
+
+        if self.media_mode == "video" and title:
+            self.now_playing_label.config(text = f"Now Playing — {title}")
+        else:
+            self.now_playing_label.config(text = "Now Playing")
+
+        if not self.now_playing_label.winfo_manager():
+            self.now_playing_label.pack(anchor = "w", pady = (0, 8), before = self.stage_container)
+
     def _set_music_card_info(self, title, artist, album = ""):
         self.music_title_label.config(text = title)
         self.music_artist_label.config(text = artist)
         self.music_album_label.config(text = f"Album: {album}" if album else "")
+
+    def _refresh_account_button(self):
+        if self.current_username:
+            self.account_btn.config(text = f"Account ({self.current_username})")
+        else:
+            self.account_btn.config(text = "Account")
+
+    def open_account_window(self, require_login: bool = False):
+        win = tk.Toplevel(self.root)
+        win.title("EchoGray — Account")
+        win.geometry("440x480")
+        win.configure(bg = self.colors["bg_main"])
+        win.grab_set()
+
+        if not require_login:
+            win.transient(self.root)
+        win.grab_set()
+
+        def on_close():
+            if self.current_user_id is None and not self.root.winfo_viewable():
+                self.root.destroy()
+            else:
+                win.destroy()
+
+        win.protocol("WM_DELETE_WINDOW", on_close)
+
+        outer = tk.Frame(
+            win,
+            bg = self.colors["bg_surface"],
+            highlightthickness = 1,
+            highlightbackground = self.colors["border"],
+            padx = 20,
+            pady = 18
+        )
+        outer.pack(
+            fill = "both",
+            expand = True,
+            padx = 16,
+            pady = 16
+        )
+
+        def refresh_view(initial_status: str = ""):
+            for widget in outer.winfo_children():
+                widget.destroy()
+
+            status_var = tk.StringVar(value = initial_status)
+
+            if self.current_user_id is not None:
+                # Logged-In View & Saved Favorites
+                tk.Label(
+                    outer,
+                    text = "SIGNED IN",
+                    bg = self.colors["bg_surface"],
+                    fg = self.colors["accent_red"],
+                    font = ("Segoe UI", 9, "bold")
+                ).pack(anchor = "w")
+
+                tk.Label(
+                    outer,
+                    text = self.current_username,
+                    bg = self.colors["bg_surface"],
+                    fg = self.colors["fg_primary"],
+                    font = ("Segoe UI", 16, "bold")
+                ).pack(anchor = "w", pady = (2, 10))
+
+                def handle_logout():
+                    self.stop_video()
+                    self.current_user_id = None
+                    self.current_username = None
+                    self._refresh_account_button()
+                    self.root.withdraw()
+                    refresh_view("Logged out.")
+                    win.deiconify()
+                    win.lift()
+                    win.focus_force()
+
+                ttk.Button(
+                    outer,
+                    text = "Log Out",
+                    style = "Ghost.TButton",
+                    command = handle_logout
+                ).pack(anchor = "w", pady = (0, 14))
+
+                tk.Label(
+                    outer,
+                    text = "Saved Favorites",
+                    bg = self.colors["bg_surface"],
+                    fg = self.colors["fg_primary"],
+                    font = ("Segoe UI", 11, "bold")
+                ).pack(anchor = "w", pady = (0, 6))
+
+                fav_listbox = tk.Listbox(
+                    outer,
+                    bg = self.colors["bg_main"],
+                    fg = self.colors["fg_primary"],
+                    selectbackground = self.colors["accent_red"],
+                    highlightthickness = 1,
+                    highlightbackground = self.colors["border"],
+                    bd = 0,
+                    height = 8
+                )
+                fav_listbox.pack(fill = "both", expand = True, pady = (0, 8))
+
+                favs = database.get_favorites(self.current_user_id)
+                for fav in favs:
+                    label = fav.get("title") or fav.get("video_id") or "Untitled"
+                    if fav.get("channel"):
+                        label += f" — {fav['channel']}"
+                    fav_listbox.insert(tk.END, label)
+
+                def remove_selected_fav():
+                    sel = fav_listbox.curselection()
+                    if not sel:
+                        return
+                    target = favs[sel[0]]
+                    if database.remove_favorite(self.current_user_id, target["video_id"]):
+                        refresh_view("Removed from favorites.")
+
+                ttk.Button(
+                    outer,
+                    text = "Remove Selected Favorite",
+                    style = "Ghost.TButton",
+                    command = remove_selected_fav
+                ).pack(anchor = "w")
+
+            else:
+                # Login & Sign Up Form
+                mode_var = tk.StringVar(value = "login")
+
+                tk.Label(
+                    outer,
+                    text = "ACCOUNT ACCESS",
+                    bg = self.colors["bg_surface"],
+                    fg = self.colors["accent_red"],
+                    font = ("Segoe UI", 9, "bold")
+                ).pack(anchor = "w")
+
+                heading_lbl = tk.Label(
+                    outer,
+                    text = "Log In",
+                    bg = self.colors["bg_surface"],
+                    fg = self.colors["fg_primary"],
+                    font = ("Segoe UI", 16, "bold")
+                )
+                heading_lbl.pack(anchor = "w", pady = (2, 12))
+
+                tk.Label(
+                    outer,
+                    text = "Username",
+                    bg = self.colors["bg_surface"],
+                    fg = self.colors["fg_muted"],
+                    font = ("Segoe UI", 10)
+                ).pack(anchor = "w")
+
+                user_entry = ttk.Entry(outer, style = "Dark.TEntry")
+                user_entry.pack(fill = "x", pady = (4, 10))
+                user_entry.focus_set()
+
+                tk.Label(
+                    outer,
+                    text = "Password",
+                    bg = self.colors["bg_surface"],
+                    fg = self.colors["fg_muted"],
+                    font = ("Segoe UI", 10)
+                ).pack(anchor = "w")
+
+                pass_entry = ttk.Entry(outer, show = "*", style = "Dark.TEntry")
+                pass_entry.pack(fill = "x", pady = (4, 14))
+
+                msg_lbl = tk.Label(
+                    outer,
+                    textvariable = status_var,
+                    bg = self.colors["bg_surface"],
+                    fg = self.colors["fg_muted"],
+                    font = ("Segoe UI", 9),
+                    wraplength = 360,
+                    justify = "left"
+                )
+                msg_lbl.pack(anchor = "w", pady = (0, 10))
+
+                def submit_auth():
+                    username = user_entry.get().strip()
+                    password = pass_entry.get()
+                    if mode_var.get() == "login":
+                        ok, msg, uid = database.login(username, password)
+                        status_var.set(msg)
+                        if ok:
+                            self.current_user_id = uid
+                            self.current_username = username
+                            self._refresh_account_button()
+                            self.root.deiconify()
+                            win.destroy()
+                    else:
+                        ok, msg = database.signup(username, password)
+                        status_var.set(msg)
+                        if ok:
+                            mode_var.set("login")
+                            heading_lbl.config(text = "Log In")
+                            submit_btn.config(text = "Log In")
+                            switch_btn.config(text = "Create Account")
+                            pass_entry.delete(0, tk.END)
+
+                btn_row = tk.Frame(outer, bg = self.colors["bg_surface"])
+                btn_row.pack(fill = "x")
+
+                submit_btn = ttk.Button(
+                    btn_row,
+                    text = "Log In",
+                    style = "Accent.TButton",
+                    command = submit_auth
+                )
+                submit_btn.pack(side = "left", padx = (0, 8))
+
+                def toggle_mode():
+                    status_var.set("")
+                    if mode_var.get() == "login":
+                        mode_var.set("signup")
+                        heading_lbl.config(text = "Create Account")
+                        submit_btn.config(text = "Sign Up")
+                        switch_btn.config(text = "Back to Log In")
+                    else:
+                        mode_var.set("login")
+                        heading_lbl.config(text = "Log In")
+                        submit_btn.config(text = "Log In")
+                        switch_btn.config(text = "Create Account")
+
+                switch_btn = ttk.Button(
+                    btn_row,
+                    text = "Create Account",
+                    style = "Ghost.TButton",
+                    command = toggle_mode
+                )
+                switch_btn.pack(side = "left")
+
+                pass_entry.bind("<Return>", lambda _e: submit_auth())
+
+        refresh_view()
+
+    def _build_favorite_payload(self, item: dict) -> dict:
+        is_music = item.get("media_type") == "music" or self.media_mode == "music"
+        title = item.get("track_name") or item.get("title") or "Untitled"
+        channel = (
+            item.get("artist")
+            if is_music
+            else (item.get("channel") or item.get("creator") or "Internet Archive")
+        )
+        raw_id = (
+            item.get("video_id")
+            or item.get("id")
+            or item.get("identifier")
+            or title
+        )
+        return {
+            "video_id": f"{'music' if is_music else 'video'}:{raw_id}",
+            "title": title,
+            "channel": channel,
+            "thumbnail_url": item.get("thumbnail_url") or item.get("thumbnail") or "",
+        }
+
+    def toggle_favorite(self):
+        if self.current_user_id is None:
+            messagebox.showinfo("Account Required", "Log in first to save favorites.")
+            return
+
+        if self.selected_index is None or not (0 <= self.selected_index < len(self.current_items)):
+            messagebox.showinfo("No Selection", "Select a video or track first.")
+            return
+
+        item = self.current_items[self.selected_index]
+        payload = self._build_favorite_payload(item)
+
+        if database.is_favorite(self.current_user_id, payload["video_id"]):
+            database.remove_favorite(self.current_user_id, payload["video_id"])
+            messagebox.showinfo("Favorites", "Removed from your saved favorites.")
+        else:
+            _, msg = database.add_favorite(self.current_user_id, payload)
+            messagebox.showinfo("Favorites", msg)
 
 if __name__ == "__main__":
     root = tk.Tk()
