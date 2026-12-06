@@ -4,6 +4,7 @@ import database
 import threading
 import vlc
 from api import search_internet_archive, get_direct_video_stream, search_jamendo_tracks
+from games import catalog_games, GameStageController
 
 class MediaApp:
     def __init__(self, root):
@@ -27,6 +28,7 @@ class MediaApp:
         self.current_username = None
 
         self.setup_ui()
+        self.game_controller = GameStageController(self.stage_container, self.colors)
         self.root.withdraw()
         self.root.after(500, self._update_seek_ui)
         self.root.after(100, lambda:self.open_account_window(require_login = True))
@@ -170,6 +172,15 @@ class MediaApp:
             )
 
         self.music_mode_btn.pack(side = "left")
+
+        self.games_mode_btn = ttk.Button(
+            mode_box,
+            text = "Games",
+            style = "Ghost.TButton",
+            command = lambda: self.switch_media_mode("games")
+            )
+
+        self.games_mode_btn.pack(side = "left", padx = (6, 0))
 
         ttk.Label(brand_box, text = "EchoGray", style = "Title.TLabel").pack(anchor="w")
 
@@ -372,9 +383,10 @@ class MediaApp:
         inner_width = max(event.width - 2, 120)
         self.results_canvas.itemconfigure(self._results_window_id, width = inner_width)
         wrap_px = max(inner_width - 16, 100)
-        
-        for row_lbl in self._result_rows:
-            row_lbl.configure(wraplength = wrap_px)
+
+        for row_widget in self._result_rows:
+            if "wraplength" in row_widget.keys():
+                row_widget.configure(wraplength = wrap_px)
 
     def _on_results_mousewheel(self, event):
         if self.results_canvas.bbox("all"):
@@ -554,36 +566,54 @@ class MediaApp:
 
         self.root.after(500, self._update_seek_ui)
 
-    def switch_media_mode(self, mode):
-        if mode == self.media_mode:
-            return
-
+    def switch_media_mode(self, mode: str):
         self.stop_video()
+        if hasattr(self, "game_controller"):
+            self.game_controller.hide()
+
         self.media_mode = mode
-        self.current_items = []
-        self._render_results()
 
         if mode == "video":
-            self.root.title("SIA 2 Media Dashboard - Video Hub")
+            self.video_mode_btn.config(style = "Accent.TButton")
+            self.music_mode_btn.config(style = "Ghost.TButton")
+            if hasattr(self, "games_mode_btn"):
+                self.games_mode_btn.config(style = "Ghost.TButton")
+
             self.hub_subtitle_label.config(text = "SIA 2 Video Hub")
             self.results_header_label.config(text = "Video Results")
-            self.video_mode_btn.configure(style = "Accent.TButton")
-            self.music_mode_btn.configure(style = "Ghost.TButton")
             self.music_card.pack_forget()
             self.video_canvas.pack(fill = "both", expand = True)
-            self.search_entry.delete(0, tk.END)
-            self.search_entry.insert(0, "silent film")
-        else:
-            self.root.title("SIA 2 Media Dashboard - Music Hub")
-            self.hub_subtitle_label.config(text = "SIA 2 Music Hub")
+            self.perform_search()
+
+        elif mode == "music":
+            self.video_mode_btn.config(style = "Ghost.TButton")
+            self.music_mode_btn.config(style = "Accent.TButton")
+            if hasattr(self, "games_mode_btn"):
+                self.games_mode_btn.config(style = "Ghost.TButton")
+
+            self.hub_subtitle_label.config(text = "Jamendo Audio Hub")
             self.results_header_label.config(text = "Music Results")
-            self.video_mode_btn.configure(style = "Ghost.TButton")
-            self.music_mode_btn.configure(style = "Accent.TButton")
             self.video_canvas.pack_forget()
-            self.music_card.pack(fill = "x", anchor = "n")
-            self._set_music_card_info("Select a track from the left to play", "Jamendo Audio Hub", "")
-            self.search_entry.delete(0, tk.END)
-            self.search_entry.insert(0, "ambient")
+            self.music_card.pack(fill = "both", expand = True)
+            self.perform_search()
+
+        elif mode == "games":
+            self.video_mode_btn.config(style = "Ghost.TButton")
+            self.music_mode_btn.config(style = "Ghost.TButton")
+            if hasattr(self, "games_mode_btn"):
+                self.games_mode_btn.config(style = "Accent.TButton")
+
+            self.hub_subtitle_label.config(text = "EchoGray Arcade Hub")
+            self.results_header_label.config(text = "Available Games")
+            self.video_canvas.pack_forget()
+            self.music_card.pack_forget()
+
+            self.current_items = [dict(g) for g in catalog_games]
+            self.selected_index = 0 if self.current_items else None
+            self._render_game_results()
+
+            if self.current_items:
+                self.game_controller.load_game(self.current_items[0])
 
     def _set_now_playing(self, active: bool, title: str = ""):
         if not active:
@@ -880,6 +910,70 @@ class MediaApp:
         else:
             _, msg = database.add_favorite(self.current_user_id, payload)
             messagebox.showinfo("Favorites", msg)
+
+    def _clear_results_inner(self):
+        for widget in self.results_inner.winfo_children():
+            widget.destroy()
+        self._result_rows.clear()
+
+    def _select_game_at(self, index: int):
+        if not (0 <= index < len(self.current_items)):
+            return
+        self.selected_index = index
+        self._highlight_result_row(index)
+        self.game_controller.load_game(self.current_items[index])
+
+    def _highlight_result_row(self, active_idx: int):
+        for idx, row in enumerate(self._result_rows):
+            is_sel = idx == active_idx
+            bg = self.colors["accent_red"] if is_sel else self.colors["bg_surface"]
+            fg = self.colors["fg_primary"]
+            row.configure(bg = bg)
+            for child in row.winfo_children():
+                if isinstance(child, tk.Label):
+                    child.configure(bg = bg, fg = fg)
+
+    def _render_game_results(self):
+        self._clear_results_inner()
+        for idx, game in enumerate(self.current_items):
+            is_sel = idx == self.selected_index
+            bg = self.colors["accent_red"] if is_sel else self.colors["bg_surface"]
+
+            row = tk.Frame(
+                self.results_inner,
+                bg = bg,
+                padx = 10,
+                pady = 8,
+                cursor = "hand2"
+            )
+            row.pack(fill = "x", pady = (0, 6))
+
+            title_lbl = tk.Label(
+                row,
+                text=game.get("title", "Game"),
+                bg = bg,
+                fg = self.colors["fg_primary"],
+                font = ("Segoe UI", 10, "bold"),
+                anchor = "w",
+                justify = "left"
+            )
+            title_lbl.pack(fill = "x")
+
+            meta_lbl = tk.Label(
+                row,
+                text = game.get("genre", "Arcade"),
+                bg = bg,
+                fg = self.colors["fg_primary"] if is_sel else self.colors["fg_muted"],
+                font = ("Segoe UI", 8),
+                anchor = "w",
+                justify = "left"
+            )
+            meta_lbl.pack(fill = "x")
+
+            for widget in (row, title_lbl, meta_lbl):
+                widget.bind("<Button-1>", lambda _e, i = idx: self._select_game_at(i))
+
+            self._result_rows.append(row)
 
 if __name__ == "__main__":
     root = tk.Tk()
