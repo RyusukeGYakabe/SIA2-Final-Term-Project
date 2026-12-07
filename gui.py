@@ -225,7 +225,7 @@ class MediaApp:
         brand_box = ttk.Frame(
             top_bar,
             style = "App.TFrame",
-            width = 155,
+            width = 140,
             height = 58
         )
         brand_box.pack(side = "left")
@@ -288,7 +288,7 @@ class MediaApp:
         self.account_btn.pack(side = "right", padx = (8, 0))
 
         search_box = ttk.Frame(top_bar, style = "App.TFrame")
-        search_box.pack(side = "left", padx = (13, 0))
+        search_box.pack(side = "left", padx = (12, 0))
 
         search_wrap, self.search_entry = self._create_rounded_entry(
             search_box,
