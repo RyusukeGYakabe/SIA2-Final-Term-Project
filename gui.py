@@ -962,6 +962,16 @@ class MediaApp:
                         label += f" — {fav['channel']}"
                     fav_listbox.insert(tk.END, label)
 
+                def launch_selected_fav(_event = None):
+                    sel = fav_listbox.curselection()
+                    if not sel:
+                        return
+                    target = favs[sel[0]]
+                    self.play_favorite_item(target, modal_win = win)
+
+                fav_listbox.bind("<Double-Button-1>", launch_selected_fav)
+                fav_listbox.bind("<Return>", launch_selected_fav)
+
                 def remove_selected_fav():
                     sel = fav_listbox.curselection()
                     if not sel:
@@ -1551,6 +1561,98 @@ class MediaApp:
         )
 
         return canvas, entry
+
+    def _activate_mode_stage(self, mode : str):
+        self.stop_video()
+        if hasattr(self, "game_controller"):
+            self.game_controller.hide()
+
+        self.media_mode = mode
+        self.video_mode_btn.set_active(mode == "video")
+        self.music_mode_btn.set_active(mode == "music")
+        self.games_mode_btn.set_active(mode == "games")
+
+        if mode == "video":
+            self.hub_subtitle_label.config(text = "SIA 2 Video Hub")
+            self.results_header_label.config(text = "Video Results")
+            self.music_card.pack_forget()
+            self.video_canvas.pack(fill = "both", expand = True)
+            if not self.seek_row.winfo_manager():
+                self.seek_row.pack(fill = "x", padx = 4, pady = (10, 4))
+            if not self.control_frame.winfo_manager():
+                self.control_frame.pack(fill = "x", pady = (6, 0))
+        elif mode == "music":
+            self.hub_subtitle_label.config(text = "Jamendo Audio Hub")
+            self.results_header_label.config(text = "Music Results")
+            self.video_canvas.pack_forget()
+            self.music_card.pack(fill = "both", expand = True)
+            if not self.seek_row.winfo_manager():
+                self.seek_row.pack(fill = "x", padx = 4, pady = (10, 4))
+            if not self.control_frame.winfo_manager():
+                self.control_frame.pack(fill = "x", pady = (6, 0))
+
+    def play_favorite_item(self, fav : dict, modal_win = None):
+        raw_full_id = str(fav.get("video_id") or "")
+        if raw_full_id.startswith("music:"):
+            mode = "music"
+            raw_id = raw_full_id.split(":", 1)[1]
+        elif raw_full_id.startswith("video:"):
+            mode = "video"
+            raw_id = raw_full_id.split(":", 1)[1]
+        else:
+            mode = "music" if fav.get("media_type") == "music" else "video"
+            raw_id = raw_full_id
+
+        title = fav.get("title") or "Untitled"
+        channel = fav.get("channel") or ("Unknown Artist" if mode == "music" else "Internet Archive")
+
+        item = {
+            "title" : title,
+            "track_name" : title,
+            "artist" : channel,
+            "channel" : channel,
+            "video_id" : raw_id,
+            "id" : raw_id,
+            "media_type" : mode,
+            "stream_url" : fav.get("stream_url", "")
+        }
+
+        self._activate_mode_stage(mode)
+        self.current_items = [item]
+        self._render_results()
+        self._highlight_result(0)
+        self.root.deiconify()
+
+        if modal_win is not None and modal_win.winfo_exists():
+            modal_win.destroy()
+
+        if mode == "music" and not item.get("stream_url"):
+            self._set_music_card_info(title, channel, "")
+            self._set_now_playing(True)
+
+            def resolve_and_play():
+                tracks = search_jamendo_tracks(title, limit = 10) or []
+                matched = next(
+                    (t for t in tracks if str(t.get("id", "")) == raw_id or str(t.get("video_id", "")) == raw_id),
+                    tracks[0] if tracks else None
+                )
+                if matched:
+                    item.update({
+                        "stream_url" : matched.get("stream_url", ""),
+                        "track_name" : matched.get("track_name") or title,
+                        "artist" : matched.get("artist") or channel,
+                        "album" : matched.get("album", "")
+                    })
+                    self.root.after(0, lambda : self._set_music_card_info(
+                        item["track_name"],
+                        item["artist"],
+                        item.get("album", "")
+                    ))
+                self._load_and_play_stream(item)
+
+            threading.Thread(target = resolve_and_play, daemon = True).start()
+        else:
+            self.on_media_select()
 
 if __name__ == "__main__":
     root = tk.Tk()
