@@ -189,6 +189,28 @@ class MediaApp:
 
         style.map("FavActive.TButton", background = [("active", "#2E2E2E")])
 
+        style.configure(
+            "ModeIcon.TButton",
+            background = self.colors["bg_elevated"],
+            foreground = self.colors["fg_primary"],
+            borderwidth = 0,
+            padding = (4, 3),
+            font = ("Segoe UI", 11)
+        )
+
+        style.map("ModeIcon.TButton", background = [("active", "#2E2E2E")])
+
+        style.configure(
+            "ModeIconActive.TButton",
+            background = self.colors["fg_primary"],
+            foreground = self.colors["bg_main"],
+            borderwidth = 0,
+            padding = (4, 3),
+            font = ("Segoe UI", 11)
+        )
+
+        style.map("ModeIconActive.TButton", background = [("active", "#E6E6E6")])
+
     def setup_ui(self):
         self._setup_theme()
 
@@ -196,32 +218,41 @@ class MediaApp:
         top_bar = ttk.Frame(self.root, style = "App.TFrame")
         top_bar.pack(fill = "x", padx = 16, pady = (14, 8))
 
-        brand_box = ttk.Frame(top_bar, style = "App.TFrame")
+        brand_box = ttk.Frame(
+            top_bar,
+            style = "App.TFrame",
+            width = 155,
+            height = 58
+        )
         brand_box.pack(side = "left")
+        brand_box.pack_propagate(False)
 
         mode_box = ttk.Frame(top_bar, style = "App.TFrame")
-        mode_box.pack(side = "left", padx = (22, 0))
+        mode_box.pack(side = "left", padx = (28, 0))
 
         self.video_mode_btn = ttk.Button(
             mode_box,
-            text = "Video",
-            style = "Accent.TButton",
+            text = "🎥",
+            width = 3,
+            style = "ModeIconActive.TButton",
             command = lambda : self.switch_media_mode("video")
         )
         self.video_mode_btn.pack(side = "left", padx = (0, 6))
 
         self.music_mode_btn = ttk.Button(
             mode_box,
-            text = "Music",
-            style = "Ghost.TButton",
+            text = "🎧",
+            width = 3,
+            style = "ModeIcon.TButton",
             command = lambda : self.switch_media_mode("music")
         )
         self.music_mode_btn.pack(side = "left")
 
         self.games_mode_btn = ttk.Button(
             mode_box,
-            text = "Games",
-            style = "Ghost.TButton",
+            text = "🎮",
+            width = 3,
+            style = "ModeIcon.TButton",
             command = lambda : self.switch_media_mode("games")
         )
         self.games_mode_btn.pack(side = "left", padx = (6, 0))
@@ -459,12 +490,23 @@ class MediaApp:
     def _highlight_result(self, index):
         self.selected_index = index
 
-        for idx, lbl in enumerate(self._result_rows):
+        for idx, widget in enumerate(self._result_rows):
             is_selected = idx == index
-            lbl.configure(
-                bg = self.colors["bg_elevated"] if is_selected else self.colors["bg_surface"],
-                fg = self.colors["fg_primary"]
-            )
+
+            if isinstance(widget, tk.Frame):
+                bg = self.colors["accent_red"] if is_selected else self.colors["bg_surface"]
+                widget.configure(bg = bg)
+                for child_idx, child in enumerate(widget.winfo_children()):
+                    if isinstance(child, tk.Label):
+                        child_fg = (
+                            self.colors["fg_primary"]
+                            if (is_selected or child_idx == 0)
+                            else self.colors["fg_muted"]
+                        )
+                        child.configure(bg = bg, fg = child_fg)
+            else:
+                bg = self.colors["bg_elevated"] if is_selected else self.colors["bg_surface"]
+                widget.configure(bg = bg, fg = self.colors["fg_primary"])
 
         self._refresh_favorite_button()
 
@@ -706,10 +748,10 @@ class MediaApp:
         self.media_mode = mode
 
         if mode == "video":
-            self.video_mode_btn.config(style = "Accent.TButton")
-            self.music_mode_btn.config(style = "Ghost.TButton")
+            self.video_mode_btn.config(style = "ModeIconActive.TButton")
+            self.music_mode_btn.config(style = "ModeIcon.TButton")
             if hasattr(self, "games_mode_btn"):
-                self.games_mode_btn.config(style = "Ghost.TButton")
+                self.games_mode_btn.config(style = "ModeIcon.TButton")
 
             self.hub_subtitle_label.config(text = "SIA 2 Video Hub")
             self.results_header_label.config(text = "Video Results")
@@ -718,10 +760,10 @@ class MediaApp:
             self.perform_search()
 
         elif mode == "music":
-            self.video_mode_btn.config(style = "Ghost.TButton")
-            self.music_mode_btn.config(style = "Accent.TButton")
+            self.video_mode_btn.config(style = "ModeIcon.TButton")
+            self.music_mode_btn.config(style = "ModeIconActive.TButton")
             if hasattr(self, "games_mode_btn"):
-                self.games_mode_btn.config(style = "Ghost.TButton")
+                self.games_mode_btn.config(style = "ModeIcon.TButton")
 
             self.hub_subtitle_label.config(text = "Jamendo Audio Hub")
             self.results_header_label.config(text = "Music Results")
@@ -730,10 +772,10 @@ class MediaApp:
             self.perform_search()
 
         elif mode == "games":
-            self.video_mode_btn.config(style = "Ghost.TButton")
-            self.music_mode_btn.config(style = "Ghost.TButton")
+            self.video_mode_btn.config(style = "ModeIcon.TButton")
+            self.music_mode_btn.config(style = "ModeIcon.TButton")
             if hasattr(self, "games_mode_btn"):
-                self.games_mode_btn.config(style = "Accent.TButton")
+                self.games_mode_btn.config(style = "ModeIconActive.TButton")
 
             self.hub_subtitle_label.config(text = "EchoGray Arcade Hub")
             self.results_header_label.config(text = "Available Games")
@@ -1062,18 +1104,6 @@ class MediaApp:
             return
         self._highlight_result(index)
         self.game_controller.load_game(self.current_items[index])
-
-    def _highlight_result(self, index):
-        self.selected_index = index
-
-        for idx, lbl in enumerate(self._result_rows):
-            is_selected = idx == index
-            lbl.configure(
-                bg = self.colors["bg_elevated"] if is_selected else self.colors["bg_surface"],
-                fg = self.colors["fg_primary"]
-            )
-
-        self._refresh_favorite_button()
 
     def _render_game_results(self):
         self._clear_results_inner()
