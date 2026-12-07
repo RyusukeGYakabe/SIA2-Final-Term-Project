@@ -230,30 +230,39 @@ class MediaApp:
         mode_box = ttk.Frame(top_bar, style = "App.TFrame")
         mode_box.pack(side = "left", padx = (28, 0))
 
-        self.video_mode_btn = ttk.Button(
+        self.video_mode_btn = self._create_rounded_button(
             mode_box,
             text = "🎥",
-            width = 3,
-            style = "ModeIconActive.TButton",
-            command = lambda : self.switch_media_mode("video")
+            command = lambda : self.switch_media_mode("video"),
+            width = 34,
+            height = 30,
+            radius = 5,
+            bg_color = self.colors["bg_main"],
+            font_spec = ("Segoe UI", 11)
         )
         self.video_mode_btn.pack(side = "left", padx = (0, 6))
 
-        self.music_mode_btn = ttk.Button(
+        self.music_mode_btn = self._create_rounded_button(
             mode_box,
             text = "🎧",
-            width = 3,
-            style = "ModeIcon.TButton",
-            command = lambda : self.switch_media_mode("music")
+            command = lambda : self.switch_media_mode("music"),
+            width = 34,
+            height = 30,
+            radius = 5,
+            bg_color = self.colors["bg_main"],
+            font_spec = ("Segoe UI", 11)
         )
         self.music_mode_btn.pack(side = "left")
 
-        self.games_mode_btn = ttk.Button(
+        self.games_mode_btn = self._create_rounded_button(
             mode_box,
             text = "🎮",
-            width = 3,
-            style = "ModeIcon.TButton",
-            command = lambda : self.switch_media_mode("games")
+            command = lambda : self.switch_media_mode("games"),
+            width = 34,
+            height = 30,
+            radius = 5,
+            bg_color = self.colors["bg_main"],
+            font_spec = ("Segoe UI", 11)
         )
         self.games_mode_btn.pack(side = "left", padx = (6, 0))
 
@@ -262,27 +271,45 @@ class MediaApp:
         self.hub_subtitle_label = ttk.Label(brand_box, text = "SIA 2 Video Hub", style = "Muted.TLabel")
         self.hub_subtitle_label.pack(anchor = "w")
 
-        self.account_btn = ttk.Button(
+        self.account_btn = self._create_rounded_button(
             top_bar,
             text = "Account",
-            style = "Ghost.TButton",
-            command = self.open_account_window
+            command = self.open_account_window,
+            width = 145,
+            height = 30,
+            radius = 5,
+            bg_color = self.colors["bg_main"],
+            font_spec = ("Segoe UI", 9)
         )
         self.account_btn.pack(side = "right", padx = (8, 0))
 
         search_box = ttk.Frame(top_bar, style = "App.TFrame")
-        search_box.pack(side = "right", padx = (12, 0))
+        search_box.pack(side = "left", padx = (13, 0))
 
-        self.search_entry = ttk.Entry(search_box, width = 36, style = "Dark.TEntry")
-        self.search_entry.pack(side = "left", padx = (0, 8))
+        search_wrap, self.search_entry = self._create_rounded_entry(
+            search_box,
+            width = 240,
+            height = 30,
+            radius = 5,
+            fill_color = self.colors["bg_elevated"],
+            border_color = self.colors["border"],
+            bg_color = self.colors["bg_main"],
+            fg_color = self.colors["fg_primary"],
+            font_spec = ("Segoe UI", 10)
+        )
+        search_wrap.pack(side = "left", padx = (0, 6))
         self.search_entry.insert(0, "silent film")
         self.search_entry.bind("<Return>", lambda _e : self.perform_search())
 
-        search_btn = ttk.Button(
+        search_btn = self._create_rounded_button(
             search_box,
-            text = "Search",
-            style = "Accent.TButton",
-            command = self.perform_search
+            text = "🔎",
+            command = self.perform_search,
+            width = 34,
+            height = 30,
+            radius = 5,
+            bg_color = self.colors["bg_main"],
+            font_spec = ("Segoe UI", 11)
         )
         search_btn.pack(side = "left")
 
@@ -401,11 +428,11 @@ class MediaApp:
         self.music_album_label.pack()
 
         # Seek Bar Row
-        seek_row = ttk.Frame(player_panel, style = "Surface.TFrame")
-        seek_row.pack(fill = "x", padx = 4, pady = (10, 4))
+        self.seek_row = ttk.Frame(player_panel, style = "Surface.TFrame")
+        self.seek_row.pack(fill = "x", padx = 4, pady = (10, 4))
 
         self.seek_canvas = tk.Canvas(
-            seek_row,
+            self.seek_row,
             height = 22,
             bg = self.colors["bg_surface"],
             highlightthickness = 0,
@@ -414,7 +441,7 @@ class MediaApp:
         )
         self.seek_canvas.pack(side = "left", fill = "x", expand = True, padx = (0, 10))
 
-        self.time_label = ttk.Label(seek_row, text = "00:00 / 00:00", style = "Body.TLabel")
+        self.time_label = ttk.Label(self.seek_row, text = "00:00 / 00:00", style = "Body.TLabel")
         self.time_label.pack(side = "right")
 
         self.seek_var.trace_add("write", lambda *_args : self._draw_seek_bar())
@@ -424,52 +451,64 @@ class MediaApp:
         self.seek_canvas.bind("<ButtonRelease-1>", self._on_seek_release)
 
         # Bottom Control Bar (Play, Pause, Stop, Favorite)
-        control_frame = ttk.Frame(player_panel, style = "Surface.TFrame")
-        control_frame.pack(fill = "x", pady = (6, 0))
+        self.control_frame = ttk.Frame(player_panel, style = "Surface.TFrame")
+        self.control_frame.pack(fill = "x", pady = (6, 0))
 
-        play_btn = ttk.Button(
-            control_frame,
+        play_btn = self._create_rounded_button(
+            self.control_frame,
             text = "▶",
-            width = 3,
-            style = "IconAccent.TButton",
-            command = self.play_video
+            command = self.play_video,
+            width = 34,
+            height = 30,
+            radius = 5,
+            fill_color = self.colors["fg_primary"],
+            hover_color = "#E6E6E6",
+            fg_color = self.colors["bg_main"],
+            bg_color = self.colors["bg_surface"],
+            font_spec = ("Segoe UI", 10, "bold")
         )
         play_btn.pack(side = "left", padx = (0, 6))
 
-        pause_btn = ttk.Button(
-            control_frame,
+        pause_btn = self._create_rounded_button(
+            self.control_frame,
             text = "||",
-            width = 3,
-            style = "Icon.TButton",
-            command = self.pause_video
+            command = self.pause_video,
+            width = 34,
+            height = 30,
+            radius = 5,
+            bg_color = self.colors["bg_surface"],
+            font_spec = ("Segoe UI", 10, "bold")
         )
         pause_btn.pack(side = "left", padx = (0, 6))
 
-        stop_btn = ttk.Button(
-            control_frame,
+        stop_btn = self._create_rounded_button(
+            self.control_frame,
             text = "■",
-            width = 3,
-            style = "Icon.TButton",
-            command = self.stop_video
+            command = self.stop_video,
+            width = 34,
+            height = 30,
+            radius = 5,
+            bg_color = self.colors["bg_surface"],
+            font_spec = ("Segoe UI", 10, "bold")
         )
         stop_btn.pack(side = "left")
 
-        self.favorite_btn = tk.Button(
-            control_frame,
+        self.favorite_btn = self._create_rounded_button(
+            self.control_frame,
             text = "♡",
-            width = 3,
-            bg = self.colors["bg_elevated"],
-            fg = self.colors["fg_primary"],
-            activebackground = "#2E2E2E",
-            activeforeground = self.colors["accent_red"],
-            relief = "flat",
-            bd = 0,
-            highlightthickness = 0,
-            font = ("Segoe UI", 13, "bold"),
-            cursor = "hand2",
-            command = self.toggle_favorite
+            command = self.toggle_favorite,
+            width = 34,
+            height = 30,
+            radius = 5,
+            active_fill = self.colors["bg_elevated"],
+            active_hover = "#2E2E2E",
+            active_fg = self.colors["accent_red"],
+            bg_color = self.colors["bg_surface"],
+            font_spec = ("Segoe UI", 13, "bold")
         )
         self.favorite_btn.pack(side = "left", padx = (6, 0))
+
+        self.video_mode_btn.set_active(True)
 
     def _on_results_configure(self, _event):
         self.results_canvas.configure(scrollregion = self.results_canvas.bbox("all"))
@@ -746,41 +785,39 @@ class MediaApp:
             self.game_controller.hide()
 
         self.media_mode = mode
+        self.video_mode_btn.set_active(mode == "video")
+        self.music_mode_btn.set_active(mode == "music")
+        self.games_mode_btn.set_active(mode == "games")
 
         if mode == "video":
-            self.video_mode_btn.config(style = "ModeIconActive.TButton")
-            self.music_mode_btn.config(style = "ModeIcon.TButton")
-            if hasattr(self, "games_mode_btn"):
-                self.games_mode_btn.config(style = "ModeIcon.TButton")
-
             self.hub_subtitle_label.config(text = "SIA 2 Video Hub")
             self.results_header_label.config(text = "Video Results")
             self.music_card.pack_forget()
             self.video_canvas.pack(fill = "both", expand = True)
+            if not self.seek_row.winfo_manager():
+                self.seek_row.pack(fill = "x", padx = 4, pady = (10, 4))
+            if not self.control_frame.winfo_manager():
+                self.control_frame.pack(fill = "x", pady = (6, 0))
             self.perform_search()
 
         elif mode == "music":
-            self.video_mode_btn.config(style = "ModeIcon.TButton")
-            self.music_mode_btn.config(style = "ModeIconActive.TButton")
-            if hasattr(self, "games_mode_btn"):
-                self.games_mode_btn.config(style = "ModeIcon.TButton")
-
             self.hub_subtitle_label.config(text = "Jamendo Audio Hub")
             self.results_header_label.config(text = "Music Results")
             self.video_canvas.pack_forget()
             self.music_card.pack(fill = "both", expand = True)
+            if not self.seek_row.winfo_manager():
+                self.seek_row.pack(fill = "x", padx = 4, pady = (10, 4))
+            if not self.control_frame.winfo_manager():
+                self.control_frame.pack(fill = "x", pady = (6, 0))
             self.perform_search()
 
         elif mode == "games":
-            self.video_mode_btn.config(style = "ModeIcon.TButton")
-            self.music_mode_btn.config(style = "ModeIcon.TButton")
-            if hasattr(self, "games_mode_btn"):
-                self.games_mode_btn.config(style = "ModeIconActive.TButton")
-
             self.hub_subtitle_label.config(text = "EchoGray Arcade Hub")
             self.results_header_label.config(text = "Available Games")
             self.video_canvas.pack_forget()
             self.music_card.pack_forget()
+            self.seek_row.pack_forget()
+            self.control_frame.pack_forget()
 
             self.current_items = [dict(g) for g in catalog_games]
             self.selected_index = 0 if self.current_items else None
@@ -811,10 +848,11 @@ class MediaApp:
         self.music_album_label.config(text = f"Album: {album}" if album else "")
 
     def _refresh_account_button(self):
-        if self.current_username:
-            self.account_btn.config(text = f"Account ({self.current_username})")
-        else:
-            self.account_btn.config(text = "Account")
+        if hasattr(self, "account_btn"):
+            if getattr(self, "current_username", None):
+                self.account_btn.set_text(f"Account ({self.current_username})")
+            else:
+                self.account_btn.set_text("Account")
 
     def open_account_window(self, require_login : bool = False):
         win = tk.Toplevel(self.root)
@@ -885,12 +923,17 @@ class MediaApp:
                     win.lift()
                     win.focus_force()
 
-                ttk.Button(
+                logout_btn = self._create_rounded_button(
                     outer,
                     text = "Log Out",
-                    style = "Ghost.TButton",
-                    command = handle_logout
-                ).pack(anchor = "w", pady = (0, 14))
+                    command = handle_logout,
+                    width = 100,
+                    height = 32,
+                    radius = 5,
+                    bg_color = self.colors["bg_surface"],
+                    font_spec = ("Segoe UI", 9)
+                )
+                logout_btn.pack(anchor = "w", pady = (0, 14))
 
                 tk.Label(
                     outer,
@@ -928,12 +971,17 @@ class MediaApp:
                         self._refresh_favorite_button()
                         refresh_view("Removed from favorites.")
 
-                ttk.Button(
+                remove_fav_btn = self._create_rounded_button(
                     outer,
                     text = "Remove Selected Favorite",
-                    style = "Ghost.TButton",
-                    command = remove_selected_fav
-                ).pack(anchor = "w")
+                    command = remove_selected_fav,
+                    width = 190,
+                    height = 32,
+                    radius = 5,
+                    bg_color = self.colors["bg_surface"],
+                    font_spec = ("Segoe UI", 9)
+                )
+                remove_fav_btn.pack(anchor = "w")
 
             else:
                 # Login & Sign Up Form
@@ -964,8 +1012,18 @@ class MediaApp:
                     font = ("Segoe UI", 10)
                 ).pack(anchor = "w")
 
-                user_entry = ttk.Entry(outer, style = "Dark.TEntry")
-                user_entry.pack(fill = "x", pady = (4, 10))
+                user_wrap, user_entry = self._create_rounded_entry(
+                    outer,
+                    width = 366,
+                    height = 34,
+                    radius = 5,
+                    fill_color = self.colors["bg_elevated"],
+                    border_color = self.colors["border"],
+                    bg_color = self.colors["bg_surface"],
+                    fg_color = self.colors["fg_primary"],
+                    font_spec = ("Segoe UI", 10)
+                )
+                user_wrap.pack(anchor = "w", pady = (4, 10))
                 user_entry.focus_set()
 
                 tk.Label(
@@ -976,8 +1034,19 @@ class MediaApp:
                     font = ("Segoe UI", 10)
                 ).pack(anchor = "w")
 
-                pass_entry = ttk.Entry(outer, show = "*", style = "Dark.TEntry")
-                pass_entry.pack(fill = "x", pady = (4, 14))
+                pass_wrap, pass_entry = self._create_rounded_entry(
+                    outer,
+                    width = 366,
+                    height = 34,
+                    radius = 5,
+                    fill_color = self.colors["bg_elevated"],
+                    border_color = self.colors["border"],
+                    bg_color = self.colors["bg_surface"],
+                    fg_color = self.colors["fg_primary"],
+                    font_spec = ("Segoe UI", 10)
+                )
+                pass_entry.config(show = "*")
+                pass_wrap.pack(anchor = "w", pady = (4, 14))
 
                 msg_lbl = tk.Label(
                     outer,
@@ -1009,39 +1078,50 @@ class MediaApp:
                         if ok:
                             mode_var.set("login")
                             heading_lbl.config(text = "Log In")
-                            submit_btn.config(text = "Log In")
-                            switch_btn.config(text = "Create Account")
+                            submit_btn.set_text("Log In")
+                            switch_btn.set_text("Create Account")
                             pass_entry.delete(0, tk.END)
 
                 btn_row = tk.Frame(outer, bg = self.colors["bg_surface"])
                 btn_row.pack(fill = "x")
 
-                submit_btn = ttk.Button(
+                submit_btn = self._create_rounded_button(
                     btn_row,
                     text = "Log In",
-                    style = "Accent.TButton",
-                    command = submit_auth
+                    command = submit_auth,
+                    width = 110,
+                    height = 34,
+                    radius = 5,
+                    fill_color = self.colors["fg_primary"],
+                    hover_color = "#E6E6E6",
+                    fg_color = self.colors["bg_main"],
+                    bg_color = self.colors["bg_surface"],
+                    font_spec = ("Segoe UI", 10, "bold")
                 )
-                submit_btn.pack(side = "left", padx = (0, 8))
+                submit_btn.pack(side = "left", padx = (0, 10))
 
                 def toggle_mode():
                     status_var.set("")
                     if mode_var.get() == "login":
                         mode_var.set("signup")
                         heading_lbl.config(text = "Create Account")
-                        submit_btn.config(text = "Sign Up")
-                        switch_btn.config(text = "Back to Log In")
+                        submit_btn.set_text("Sign Up")
+                        switch_btn.set_text("Back to Log In")
                     else:
                         mode_var.set("login")
                         heading_lbl.config(text = "Log In")
-                        submit_btn.config(text = "Log In")
-                        switch_btn.config(text = "Create Account")
+                        submit_btn.set_text("Log In")
+                        switch_btn.set_text("Create Account")
 
-                switch_btn = ttk.Button(
+                switch_btn = self._create_rounded_button(
                     btn_row,
                     text = "Create Account",
-                    style = "Ghost.TButton",
-                    command = toggle_mode
+                    command = toggle_mode,
+                    width = 145,
+                    height = 34,
+                    radius = 5,
+                    bg_color = self.colors["bg_surface"],
+                    font_spec = ("Segoe UI", 10)
                 )
                 switch_btn.pack(side = "left")
 
@@ -1156,17 +1236,321 @@ class MediaApp:
             or self.selected_index is None
             or not (0 <= self.selected_index < len(self.current_items))
         ):
-            self.favorite_btn.config(text = "♡", fg = self.colors["fg_primary"])
+            self.favorite_btn.set_text("♡")
+            self.favorite_btn.set_active(False)
             return
 
         item = self.current_items[self.selected_index]
         payload = self._build_favorite_payload(item)
         vid = payload.get("video_id")
+        is_fav = bool(vid and database.is_favorite(self.current_user_id, vid))
 
-        if vid and database.is_favorite(self.current_user_id, vid):
-            self.favorite_btn.config(text = "♥", fg = self.colors["accent_red"])
-        else:
-            self.favorite_btn.config(text = "♡", fg = self.colors["fg_primary"])
+        self.favorite_btn.set_text("♥" if is_fav else "♡")
+        self.favorite_btn.set_active(is_fav)
+
+    def _make_rounded_rect_image(self, width, height, radius, fill_color, outline_color = None, bg_color = None):
+        if bg_color is None:
+            bg_color = self.colors["bg_main"]
+
+        img = tk.PhotoImage(width = width, height = height)
+        img.put(bg_color, to = (0, 0, width, height))
+
+        r = max(1, min(radius, width // 2, height // 2))
+        x0, y0, x1, y1 = 0, 0, width - 1, height - 1
+
+        img.put(fill_color, to = (r, y0, x1 - r + 1, y1 + 1))
+        img.put(fill_color, to = (x0, r, x1 + 1, y1 - r + 1))
+
+        corners = [
+            (x0 + r, y0 + r, -1, -1),
+            (x1 - r, y0 + r,  1, -1),
+            (x0 + r, y1 - r, -1,  1),
+            (x1 - r, y1 - r,  1,  1),
+        ]
+        for cx, cy, sx, sy in corners:
+            for dx in range(r + 1):
+                for dy in range(r + 1):
+                    dist = (dx * dx + dy * dy) ** 0.5
+                    px = cx + sx * dx
+                    py = cy + sy * dy
+                    if 0 <= px < width and 0 <= py < height:
+                        if dist <= r - 0.5:
+                            img.put(fill_color, to = (px, py))
+                        elif outline_color and abs(dist - r) <= 0.8:
+                            img.put(outline_color, to = (px, py))
+
+        return img
+
+    def _apply_rounded_style(self, btn, width, height, fill_color, hover_color, fg_color, bg_color, font_spec, radius = 5):
+        normal_img = self._make_rounded_rect_image(
+            width,
+            height,
+            radius,
+            fill_color,
+            bg_color = bg_color
+        )
+        hover_img = self._make_rounded_rect_image(
+            width,
+            height,
+            radius,
+            hover_color,
+            bg_color = bg_color
+        )
+        self._btn_images.extend([normal_img, hover_img])
+
+        style_name = f"Rounded_{id(btn)}.TButton"
+        style = ttk.Style(self.root)
+        style.configure(
+            style_name,
+            image = normal_img,
+            foreground = fg_color,
+            borderwidth = 0,
+            focusthickness = 0,
+            padding = 0,
+            compound = "center",
+            font = font_spec
+        )
+        style.map(style_name, image = [("active", hover_img), ("pressed", hover_img)])
+        btn.configure(style = style_name)
+
+    def _register_mode_button_styles(self, btn, width, height, bg_color, radius = 5):
+        inactive_normal = self._make_rounded_rect_image(
+            width,
+            height,
+            radius,
+            self.colors["bg_elevated"],
+            bg_color = bg_color
+        )
+        inactive_hover = self._make_rounded_rect_image(
+            width,
+            height,
+            radius,
+            "#2E2E2E",
+            bg_color = bg_color
+        )
+        active_normal = self._make_rounded_rect_image(
+            width,
+            height,
+            radius,
+            self.colors["fg_primary"],
+            bg_color = bg_color
+        )
+        active_hover = self._make_rounded_rect_image(
+            width,
+            height,
+            radius,
+            "#E6E6E6",
+            bg_color = bg_color
+        )
+        self._btn_images.extend([inactive_normal,
+            inactive_hover,
+            active_normal,
+            active_hover
+        ])
+
+        style = ttk.Style(self.root)
+        inactive_style = f"ModeInactive_{id(btn)}.TButton"
+        active_style = f"ModeActive_{id(btn)}.TButton"
+
+        style.configure(
+            inactive_style,
+            image = inactive_normal,
+            foreground = self.colors["fg_primary"],
+            borderwidth = 0,
+            focusthickness = 0,
+            padding = 0,
+            compound = "center",
+            font = ("Segoe UI", 11)
+        )
+        style.map(inactive_style, image = [("active", inactive_hover), ("pressed", inactive_hover)])
+
+        style.configure(
+            active_style,
+            image = active_normal,
+            foreground = self.colors["bg_main"],
+            borderwidth = 0,
+            focusthickness = 0,
+            padding = 0,
+            compound = "center",
+            font = ("Segoe UI", 11)
+        )
+        style.map(active_style, image = [("active", active_hover), ("pressed", active_hover)])
+
+        return {"inactive": inactive_style, "active": active_style}
+
+    def _set_mode_button_states(self, active_mode):
+        mapping = {
+            "video": self.video_mode_btn.set_active(active_mode == "video"),
+            "music": self.music_mode_btn.set_active(active_mode == "music"),
+            "games": self.games_mode_btn.set_active(active_mode == "games"),
+        }
+        for mode_name, btn in mapping.items():
+            if hasattr(self, "_mode_btn_styles") and mode_name in self._mode_btn_styles:
+                styles = self._mode_btn_styles[mode_name]
+                btn.config(style = styles["active"] if mode_name == active_mode else styles["inactive"])
+
+    def _create_rounded_button(
+        self,
+        parent,
+        text,
+        command,
+        width = 34,
+        height = 30,
+        radius = 5,
+        fill_color = None,
+        hover_color = "#2E2E2E",
+        active_fill = None,
+        active_hover = "#E6E6E6",
+        fg_color = None,
+        active_fg = None,
+        bg_color = None,
+        font_spec = ("Segoe UI", 11),
+        is_toggle = False):
+
+        fill_color = fill_color or self.colors["bg_elevated"]
+        active_fill = active_fill or self.colors["fg_primary"]
+        fg_color = fg_color or self.colors["fg_primary"]
+        active_fg = active_fg or self.colors["bg_main"]
+        bg_color = bg_color or self.colors["bg_main"]
+
+        canvas = tk.Canvas(
+            parent,
+            width = width,
+            height = height,
+            bg = bg_color,
+            highlightthickness = 0,
+            bd = 0,
+            cursor = "hand2"
+        )
+
+        state = {"active": False, "hover": False, "text": text}
+
+        def draw():
+            canvas.delete("all")
+            if state["active"]:
+                cur_fill = active_hover if state["hover"] else active_fill
+                cur_fg = active_fg
+            else:
+                cur_fill = hover_color if state["hover"] else fill_color
+                cur_fg = fg_color
+
+            r = max(1, min(radius, width // 2, height // 2))
+            x0, y0, x1, y1 = 0, 0, width, height
+
+            canvas.create_arc(x0, y0, x0 + 2 * r, y0 + 2 * r, start = 90, extent = 90, fill = cur_fill, outline = cur_fill)
+            canvas.create_arc(x1 - 2 * r, y0, x1, y0 + 2 * r, start = 0, extent = 90, fill = cur_fill, outline = cur_fill)
+            canvas.create_arc(x0, y1 - 2 * r, x0 + 2 * r, y1, start = 180, extent = 90, fill = cur_fill, outline = cur_fill)
+            canvas.create_arc(x1 - 2 * r, y1 - 2 * r, x1, y1, start = 270, extent = 90, fill = cur_fill, outline = cur_fill)
+
+            canvas.create_rectangle(x0 + r, y0, x1 - r, y1, fill = cur_fill, outline = cur_fill)
+            canvas.create_rectangle(x0, y0 + r, x1, y1 - r, fill = cur_fill, outline = cur_fill)
+
+            canvas.create_text(
+                width // 2,
+                height // 2,
+                text = state["text"],
+                fill = cur_fg,
+                font = font_spec
+            )
+
+        def on_enter(_e):
+            state["hover"] = True
+            draw()
+
+        def on_leave(_e):
+            state["hover"] = False
+            draw()
+
+        def on_click(_e):
+            if command:
+                command()
+
+        def set_active(val: bool):
+            state["active"] = bool(val)
+            draw()
+
+        def set_text(new_text: str):
+            state["text"] = str(new_text)
+            draw()
+
+        canvas.bind("<Enter>", on_enter)
+        canvas.bind("<Leave>", on_leave)
+        canvas.bind("<Button-1>", on_click)
+
+        canvas.set_active = set_active
+        canvas.set_text = set_text
+        draw()
+        return canvas
+
+    def _create_rounded_entry(
+        self,
+        parent,
+        width = 240,
+        height = 30,
+        radius = 5,
+        fill_color = None,
+        border_color = None,
+        bg_color = None,
+        fg_color = None,
+        font_spec = ("Segoe UI", 10)):
+
+        fill_color = fill_color or self.colors["bg_elevated"]
+        border_color = border_color or self.colors["border"]
+        bg_color = bg_color or self.colors["bg_main"]
+        fg_color = fg_color or self.colors["fg_primary"]
+
+        canvas = tk.Canvas(
+            parent,
+            width = width,
+            height = height,
+            bg = bg_color,
+            highlightthickness = 0,
+            bd = 0
+        )
+
+        r = max(1, min(radius, width // 2, height // 2))
+        x0, y0, x1, y1 = 0, 0, width, height
+
+        canvas.create_arc(x0, y0, x0 + 2 * r, y0 + 2 * r, start = 90, extent = 90, fill = border_color, outline = border_color)
+        canvas.create_arc(x1 - 2 * r, y0, x1, y0 + 2 * r, start = 0, extent = 90, fill = border_color, outline = border_color)
+        canvas.create_arc(x0, y1 - 2 * r, x0 + 2 * r, y1, start = 180, extent = 90, fill = border_color, outline = border_color)
+        canvas.create_arc(x1 - 2 * r, y1 - 2 * r, x1, y1, start = 270, extent = 90, fill = border_color, outline = border_color)
+        canvas.create_rectangle(x0 + r, y0, x1 - r, y1, fill = border_color, outline = border_color)
+        canvas.create_rectangle(x0, y0 + r, x1, y1 - r, fill = border_color, outline = border_color)
+
+        ix0, iy0, ix1, iy1 = 1, 1, width - 1, height - 1
+        ir = max(1, r - 1)
+        canvas.create_arc(ix0, iy0, ix0 + 2 * ir, iy0 + 2 * ir, start = 90, extent = 90, fill = fill_color, outline = fill_color)
+        canvas.create_arc(ix1 - 2 * ir, iy0, ix1, iy0 + 2 * ir, start = 0, extent = 90, fill = fill_color, outline = fill_color)
+        canvas.create_arc(ix0, iy1 - 2 * ir, ix0 + 2 * ir, iy1, start = 180, extent = 90, fill = fill_color, outline = fill_color)
+        canvas.create_arc(ix1 - 2 * ir, iy1 - 2 * ir, ix1, iy1, start = 270, extent = 90, fill = fill_color, outline = fill_color)
+        canvas.create_rectangle(ix0 + ir, iy0, ix1 - ir, iy1, fill = fill_color, outline = fill_color)
+        canvas.create_rectangle(ix0, iy0 + ir, ix1, iy1 - ir, fill = fill_color, outline = fill_color)
+
+        entry = tk.Entry(
+            canvas,
+            bg = fill_color,
+            fg = fg_color,
+            insertbackground = fg_color,
+            relief = "flat",
+            bd = 0,
+            highlightthickness = 0,
+            font = font_spec
+        )
+
+        pad_x = r + 4
+        entry_w = max(40, width - pad_x * 2)
+        entry_h = max(16, height - 8)
+        canvas.create_window(
+            pad_x,
+            height // 2,
+            window = entry,
+            width = entry_w,
+            height = entry_h,
+            anchor = "w"
+        )
+
+        return canvas, entry
 
 if __name__ == "__main__":
     root = tk.Tk()
