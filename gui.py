@@ -331,20 +331,15 @@ class MediaApp:
         listbox_wrap = ttk.Frame(list_panel, style = "Surface.TFrame")
         listbox_wrap.pack(fill = "both", expand = True)
 
-        list_scroll = ttk.Scrollbar(listbox_wrap, orient = "vertical", style = "Vertical.TScrollbar")
-        list_scroll.pack(side = "right", fill = "y")
-
         self.results_canvas = tk.Canvas(
             listbox_wrap,
             width = 260,
             bg = self.colors["bg_surface"],
             highlightthickness = 1,
             highlightbackground = self.colors["border"],
-            bd = 0,
-            yscrollcommand = list_scroll.set
+            bd = 0
         )
-        self.results_canvas.pack(side = "left", fill = "both", expand = True)
-        list_scroll.config(command = self.results_canvas.yview)
+        self.results_canvas.pack(fill = "both", expand = True)
 
         self.results_inner = ttk.Frame(self.results_canvas, style = "Surface.TFrame")
         self._results_window_id = self.results_canvas.create_window((0, 0), window = self.results_inner, anchor = "nw")
