@@ -19,6 +19,9 @@ class MediaApp:
         self.media_mode = "video"
         self.is_seeking = False
         self.seek_var = tk.DoubleVar(value = 0.0)
+        self.volume_var = tk.DoubleVar(value = 80.0)
+        self._is_muted = False
+        self._last_volume = 80
         self.selected_index = None
         self._result_rows = []
         self.current_items = []
@@ -28,6 +31,7 @@ class MediaApp:
         self.current_username = None
 
         self.setup_ui()
+        self.media_player.audio_set_volume(int(self.volume_var.get()))
         self.game_controller = GameStageController(self.stage_container, self.colors)
         self.root.withdraw()
         self.root.after(500, self._update_seek_ui)
@@ -509,6 +513,45 @@ class MediaApp:
         self.favorite_btn.pack(side = "left", padx = (6, 0))
 
         self.video_mode_btn.set_active(True)
+
+        vol_box = ttk.Frame(self.control_frame, style = "Surface.TFrame")
+        vol_box.pack(side = "right")
+
+        self.mute_btn = self._create_rounded_button(
+            vol_box,
+            text = "🔊",
+            command = self.toggle_mute,
+            width = 34,
+            height = 30,
+            radius = 5,
+            bg_color = self.colors["bg_surface"],
+            font_spec = ("Segoe UI", 10)
+        )
+        self.mute_btn.pack(side = "left", padx = (0, 8))
+
+        self.volume_canvas = tk.Canvas(
+            vol_box,
+            width = 110,
+            height = 22,
+            bg = self.colors["bg_surface"],
+            highlightthickness = 0,
+            bd = 0,
+            cursor = "hand2"
+        )
+        self.volume_canvas.pack(side = "left", padx = (0, 8))
+
+        self.volume_label = ttk.Label(
+            vol_box,
+            text = "80%",
+            style = "Body.TLabel",
+            width = 4,
+            anchor = "e"
+        )
+        self.volume_label.pack(side = "left")
+
+        self.volume_canvas.bind("<Configure>", lambda _e : self._draw_volume_bar())
+        self.volume_canvas.bind("<ButtonPress-1>", self._on_volume_press)
+        self.volume_canvas.bind("<B1-Motion>", self._on_volume_drag)
 
     def _on_results_configure(self, _event):
         self.results_canvas.configure(scrollregion = self.results_canvas.bbox("all"))
@@ -1653,6 +1696,97 @@ class MediaApp:
             threading.Thread(target = resolve_and_play, daemon = True).start()
         else:
             self.on_media_select()
+
+    def _vol_pct_from_x(self, x : float) -> float:
+        w = max(self.volume_canvas.winfo_width(), 1)
+        pad = 7
+        usable_w = max(w - pad * 2, 1)
+        clamped_x = max(pad, min(w - pad, x))
+        return ((clamped_x - pad) / usable_w) * 100.0
+
+    def _draw_volume_bar(self):
+        if not hasattr(self, "volume_canvas"):
+            return
+
+        w = self.volume_canvas.winfo_width()
+        h = self.volume_canvas.winfo_height()
+        if w <= 1 or h <= 1:
+            return
+
+        pad = 7
+        track_y = h / 2.0
+        usable_w = max(w - pad * 2, 1)
+        pct = max(0.0, min(100.0, float(self.volume_var.get())))
+        knob_x = pad + (pct / 100.0) * usable_w
+        radius = 5
+
+        self.volume_canvas.delete("all")
+
+        # Background Track
+        self.volume_canvas.create_line(
+            pad,
+            track_y,
+            w - pad,
+            track_y,
+            fill = self.colors["bg_elevated"],
+            width = 4,
+            capstyle = "round"
+        )
+
+        # Active Volume Fill
+        if knob_x > pad:
+            self.volume_canvas.create_line(
+                pad,
+                track_y,
+                knob_x,
+                track_y,
+                fill = self.colors["fg_muted"] if self._is_muted else self.colors["accent_red"],
+                width = 4,
+                capstyle = "round"
+            )
+
+        # Playhead Dot
+        self.volume_canvas.create_oval(
+            knob_x - radius,
+            track_y - radius,
+            knob_x + radius,
+            track_y + radius,
+            fill = self.colors["fg_primary"],
+            outline = self.colors["fg_muted"] if self._is_muted else self.colors["accent_red"],
+            width = 2
+        )
+
+    def _apply_volume(self, pct : float):
+        clamped = max(0.0, min(100.0, float(pct)))
+        self.volume_var.set(clamped)
+        vol_int = int(round(clamped))
+
+        if vol_int > 0 and self._is_muted:
+            self._is_muted = False
+
+        self.media_player.audio_set_volume(vol_int)
+        if hasattr(self, "mute_btn"):
+            self.mute_btn.set_text("🔇" if (self._is_muted or vol_int == 0) else "🔊")
+        if hasattr(self, "volume_label"):
+            self.volume_label.config(text = f"{vol_int}%")
+        self._draw_volume_bar()
+
+    def _on_volume_press(self, event):
+        self._apply_volume(self._vol_pct_from_x(event.x))
+
+    def _on_volume_drag(self, event):
+        self._apply_volume(self._vol_pct_from_x(event.x))
+
+    def toggle_mute(self):
+        current = int(round(float(self.volume_var.get())))
+        if not self._is_muted and current > 0:
+            self._last_volume = current
+            self._is_muted = True
+            self._apply_volume(0)
+        else:
+            self._is_muted = False
+            restore_to = self._last_volume if self._last_volume > 0 else 80
+            self._apply_volume(restore_to)
 
 if __name__ == "__main__":
     root = tk.Tk()
